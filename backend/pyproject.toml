@@ -1,0 +1,15 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.141.1",
+    "firebase-admin>=7.7.0",
+    "python-dateutil>=4.0.0",
+    "python-dotenv>=1.2.4",
+    "tortoise-orm[asyncpg]>=1.1.9",
+    "uvicorn>=0.54.0",
+    "websockets>=17.2",
+]
