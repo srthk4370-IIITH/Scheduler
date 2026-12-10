@@ -26,6 +26,7 @@ class User(Model):
     llm_provider = fields.CharEnumField(LLMProvider, null=True)
     llm_model = fields.TextField(null=True)
     min_fragment_minutes = fields.IntField(default=15)
+    onboarding_completed = fields.BooleanField(default=False)
 
     llm: fields.ReverseRelation["UserLLM"]
 

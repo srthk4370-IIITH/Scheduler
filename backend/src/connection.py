@@ -3,7 +3,8 @@ import fastapi
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi import WebSocket, WebSocketDisconnect
-from . import auth
+from .dependencies import auth
+from util import cached_user
 
 app = FastAPI()
 
@@ -14,24 +15,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
+'''
 class ConnectionManager:
     def __init__(self):
         self.active: dict[str, WebSocket] = {} #Here str is uid
-        self.uid: dict[str, str] = {} #Here it is Token and Uid.
 
     async def connect(self, websocket: WebSocket, token: str):
         uid = auth.verify(token)
         if uid is None:
             raise fastapi.HTTPException(status_code=401, detail="Invalid token")
         self.active[uid] = websocket
-        self.uid[token] = uid
+        cached_user.set_uid(token, uid)
 
     def disconnect(self, token: str):
-        uid = self.uid.get(token)
+        uid = cached_user.get_uid(token)
         if uid:
             self.active.pop(uid, None)
-            self.uid.pop(token, None)
+            cached_user.remove_uid(token)
 
     async def send(self, uid: str, message: str, type: str = "message"):
         webs = self.active.get(uid)
@@ -52,4 +52,4 @@ async def websocket_endpoint(websocket: WebSocket, token: str):
             # For example, you can send a response back to the client
             print(data)
     except WebSocketDisconnect:
-        manager.disconnect(token)
+        manager.disconnect(token)'''
