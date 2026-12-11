@@ -33,6 +33,7 @@ async def get_user_profile(uid: str = Depends(auth.get_current_uid)):
 
     scheduled_instances = await Scheduled_instances.filter(user_id_id=uid).all()
     type_1_task_count = await Tasks_type_1.filter(user_id_id=uid).count()
+    user_llm = await UserLLM.get_or_none(user_id_id=uid)
 
     def enum_value(value):
         return value.value if hasattr(value, "value") else value
@@ -51,6 +52,7 @@ async def get_user_profile(uid: str = Depends(auth.get_current_uid)):
                 "preferences": user.preferences,
                 "llm_provider": enum_value(user.llm_provider),
                 "llm_model": user.llm_model,
+                "key_last4": user_llm.key_last4 if user_llm else None,
                 "min_fragment_minutes": user.min_fragment_minutes,
             },
             "goals": [
