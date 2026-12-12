@@ -15,6 +15,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+#Some changes to Websocket Protocol ... client will join /ws/{token} auth done once and persisits till the connection persists
+#No two tabs allowed for now for ease of building, we will see later
+#We cannot give uid of clients for safety purposes, that is why we are doing one auth and persisting it
+#ConnectionManager is going to be re-written to manage the connection and it will be used to have full control over the protocol.
+
 '''
 class ConnectionManager:
     def __init__(self):
@@ -53,3 +59,28 @@ async def websocket_endpoint(websocket: WebSocket, token: str):
             print(data)
     except WebSocketDisconnect:
         manager.disconnect(token)'''
+
+class ConnectionManager:
+    def __init__(self):
+        self.active: dict[str, WebSocket] = {} #str is token only
+    
+    async def connect(self, ws: WebSocket, token: str):
+        try:
+            auth.get_current_uid(token)
+            await ws.accept()
+        except:
+            await ws.close()
+        self.active[token] = ws
+    
+    async def disconnect(self, token: str):
+        ws = self.active[token]
+        if not ws:
+            print("ISSUE")
+        await ws.close()
+    
+    async def send(self, token: str, con: dict[str, str]):
+        webs = self.active.get(token)
+        if webs:
+            return await webs.send_json(con) 
+        #For user the types could be error and message Could there be anything else?.... need to think of LLM Response types asw
+        return None

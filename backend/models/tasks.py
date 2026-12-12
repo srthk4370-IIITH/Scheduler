@@ -18,6 +18,7 @@ class Processing(str, Enum):
 
 
 class Status(str, Enum):
+    NOT_SCHEDULED = "notscheduled"
     PENDING = "pending"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
