@@ -84,3 +84,15 @@ class ConnectionManager:
             return await webs.send_json(con) 
         #For user the types could be error and message Could there be anything else?.... need to think of LLM Response types asw
         return None
+
+manager = ConnectionManager()
+
+@app.websocket("/ws/{token}")
+async def websocket_endpoint(ws:WebSocket, token: str):
+    try:
+        await manager.connect(ws, token)
+        while True:
+            data = await ws.receive_json()
+            
+    except:
+        await manager.disconnect(token)

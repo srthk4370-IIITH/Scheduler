@@ -48,7 +48,7 @@ class Tasks_type_1(Model):
     ai_context = fields.TextField(null=True)
     notes = fields.TextField(null=True)
     is_fragmented = fields.BooleanField(default=False)
-    status = fields.CharEnumField(Status, default=Status.PENDING)
+    status = fields.CharEnumField(Status, default=Status.NOT_SCHEDULED)
     completed_at = fields.DatetimeField(null=True)
 
     class Meta:
