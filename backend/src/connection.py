@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi import WebSocket, WebSocketDisconnect
 from .dependencies import auth
+from .utils import schedule, tasks, user
 from util import cached_user
 
 app = FastAPI()
@@ -87,12 +88,61 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
+async def _handle_ws_action(token: str, data: dict):
+    action = data.get("action")
+    payload = data.get("payload") or {}
+
+    if action == "task.create":
+        await tasks.createTask(token, payload)
+    elif action == "task.update":
+        await tasks.updateTask(token, payload["id"], payload)
+    elif action == "task.delete":
+        await tasks.deleteTask(token, payload["id"])
+    elif action == "task.correlate":
+        await tasks.correlatetask(
+            token,
+            payload["id1"],
+            payload["id2"],
+            payload["corr"],
+            payload.get("add_or_remove", True),
+        )
+    elif action == "task.uncorrelate":
+        await tasks.uncorrelatetask(token, payload["id"])
+    elif action == "schedule.move":
+        await schedule.move(token, payload["id"], payload["new_time"])
+    elif action == "schedule.lock":
+        await schedule.lock(token, payload["id"], payload["lock"])
+    elif action == "block.create":
+        await schedule.manualBlockCreate(token, payload["start_time"], payload["end_time"])
+    elif action == "block.delete":
+        await schedule.deleteBlock(token, payload["id"])
+    elif action == "block.update":
+        await schedule.updateBlock(token, payload["id"], payload["data"])
+    elif action == "goal.create":
+        await user.createGoals(token, payload)
+    elif action == "goal.delete":
+        await user.deleteGoals(token, payload["id"])
+    elif action == "goal.update":
+        await user.updateGoals(token, payload["id"], payload["field"], payload["updated"])
+    else:
+        return {"error": f"Unknown action: {action}"}
+
+    return {"message": "done"}
+
+
 @app.websocket("/ws/{token}")
 async def websocket_endpoint(ws:WebSocket, token: str):
     try:
         await manager.connect(ws, token)
         while True:
             data = await ws.receive_json()
-            
+            try:
+                res = await _handle_ws_action(token, data)
+            except Exception as e:
+                res = {"error": str(e)}
+            await manager.send(token, res)
+
+    except WebSocketDisconnect:
+        await manager.disconnect(token)
     except:
         await manager.disconnect(token)

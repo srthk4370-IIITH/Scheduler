@@ -59,8 +59,25 @@ async def manualBlockCreate(token: str, start_time, end_time):
             #Need something for task_id atleast,
             planned_start = start_time,
             planned_end = end_time,
-            part_description = "Not be touched, locked time slot"
+            part_description = "Not be touched, locked time slot",
+            locked = True
         )
         return True
+    except:
+        return False
+
+async def deleteBlock(token: str, id: int):
+    try:
+        uid = auth.get_current_uid(token)
+        i = Scheduled_instances.filter(id=id, user_id=uid).delete()
+        return i > 0
+    except:
+        return False
+
+async def updateBlock(token: str, id: int, data: dict):
+    try:
+        uid = auth.get_current_uid(token)
+        i = await Scheduled_instances.filter(id=id, user_id=uid).update(**{data})
+        return i > 0
     except:
         return False
