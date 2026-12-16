@@ -1,5 +1,5 @@
-from backend.models import User, UserLLM, Goals
-from backend.src.dependencies import auth
+from models import User, UserLLM, Goals
+from src.dependencies import auth
 
 async def createGoals(token: str, goals: dict):
     try:

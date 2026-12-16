@@ -1,4 +1,4 @@
-from backend.models import (
+from models import (
     Goals,
     Scheduled_instances,
     TaskCorrelation,
@@ -10,7 +10,7 @@ from backend.models import (
     task_time,
 )
 from tortoise.transactions import in_transaction
-import auth
+from src.dependencies import auth
 
 
 async def delete_user_data(uid: str) -> bool:

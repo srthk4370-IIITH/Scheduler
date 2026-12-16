@@ -1,8 +1,8 @@
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Body
 from fastapi.responses import JSONResponse
-from backend.src.dependencies import auth
-from backend.models import (
+from src.dependencies import auth
+from models import (
     Goals,
     LLMProvider,
     Modes,
@@ -12,8 +12,8 @@ from backend.models import (
     User_tasks, UserLLM,
 )
 from util import cached_user
-import backend.util.crypto as crypto
-from backend.src.dependencies.delete import delete_user_data
+from util import crypto
+from src.dependencies.delete import delete_user_data
 
 router = APIRouter()
 

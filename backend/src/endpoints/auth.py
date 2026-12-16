@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
-from backend.src.dependencies import auth
-from backend.models import User
+from src.dependencies import auth
+from models import User
 from util import cached_user
-from backend.src.dependencies.delete import delete_user_data
+from src.dependencies.delete import delete_user_data
 
 router = APIRouter()
 

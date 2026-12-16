@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, UploadFile, File
 from fastapi.responses import JSONResponse
-from backend.src.dependencies import auth
+from src.dependencies import auth
 from typing import List
-from backend.src.parser import service
-from backend.models import (
+from src.parser import service
+from models import (
     Goals,
     Scheduled_instances,
     Tasks_type_1,

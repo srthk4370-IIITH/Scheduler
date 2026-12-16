@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from backend.models import Scheduled_instances, Status, Subtype, Tasks_type_1, TaskCorrelation
-from backend.src.dependencies import auth
+from models import Scheduled_instances, Status, Subtype, Tasks_type_1, TaskCorrelation
+from src.dependencies import auth
 
 _UPDATABLE_FIELDS = {
     "name",

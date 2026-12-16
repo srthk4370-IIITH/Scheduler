@@ -1,5 +1,8 @@
 from fastapi import FastAPI
-import fastapi
+from contextlib import asynccontextmanager
+from tortoise.contrib.fastapi import RegisterTortoise
+from .database import TORTOISE_ORM
+from .endpoints import auth as auth_routes, task as task_routes, user as user_routes
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi import WebSocket, WebSocketDisconnect
@@ -7,7 +10,15 @@ from .dependencies import auth
 from .utils import schedule, tasks, user
 from util import cached_user
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with RegisterTortoise(app, config=TORTOISE_ORM):
+        yield
+
+app = FastAPI(lifespan=lifespan)
+app.include_router(auth_routes.router)
+app.include_router(user_routes.router)
+app.include_router(task_routes.router)
 
 app.add_middleware(
     CORSMiddleware,
