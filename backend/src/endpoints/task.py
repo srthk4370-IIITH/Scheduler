@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile, File
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse
 from src.dependencies import auth
 from typing import List
@@ -8,27 +8,38 @@ from models import (
     Scheduled_instances,
     Tasks_type_1,
     User_tasks,
+    Processing
 )
 import asyncio
-
+from src.parser import validation
 
 router = APIRouter()
 
 #First we will register the task then only upload the attachment... else show error
-@router.post("/tasks/{token}/{id}/attachments")
-async def upload(id: int, files: List[UploadFile] = File(...), uid = Depends(auth.get_current_uid)):
+@router.post("/tasks/{id}/attachments")
+async def upload(id: int, files: List[UploadFile] = File(...), uid: str = Depends(auth.current_uid)):
     content = ""
-    for file in files: 
-        con = await file.read()
-        content_ans = await asyncio.to_thread(service.parse_document, con)
+    for file in files:
+        if file.size is not None and file.size > validation.limit:
+            raise HTTPException(status_code=413, detail = "File size more than 10 Mb")
+        
+        con = await file.read(validation.limit + 1)
+        if len(con) > validation.limit:
+            raise HTTPException(status_code=413, detail="File size more than 10Mb")
+        
+        try:
+            content_ans = await asyncio.to_thread(service.parse_document, con)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail = str(e))
         content += content_ans.content + "\n\n\n" #Can we await this?
         #TODO: Send this to the LLM layer with filenames and everything
-    await Tasks_type_1.filter(id=id).update(ai_context = content)
+    await Tasks_type_1.filter(id=id, user_id = uid).update(ai_context = content, attachment_status=Processing.COMPLETED)
+    return JSONResponse(content={"message": "attachments parsed", "attachment_status": Processing.COMPLETED.value}, status_code=200)
 
 #Making this because I don't think we need to get the Type 1 task but only get schedule because Type 1 task must be in the schedule once the user hits schedule.
 #PLus we will all the schedule for the User and we are clearing it after 30 days right?
-@router.get("/schedule/{token}")
-async def get_schedule(uid = Depends(auth.get_current_uid)):
+@router.get("/schedule")
+async def get_schedule(uid: str = Depends(auth.current_uid)):
     instances = await Scheduled_instances.filter(user_id = uid).order_by("planned_start")
     def enum_value(value):
         return value.value if hasattr(value, "value") else value
@@ -59,8 +70,8 @@ async def get_schedule(uid = Depends(auth.get_current_uid)):
         status_code=200,
     )
 
-@router.get("/user-tasks/{token}")
-async def get_user_tasks(uid = Depends(auth.get_current_uid)):
+@router.get("/user-tasks")
+async def get_user_tasks(uid: str = Depends(auth.current_uid)):
     tasks = await User_tasks.filter(user_id=uid).all()
 
     return JSONResponse(
@@ -82,8 +93,8 @@ async def get_user_tasks(uid = Depends(auth.get_current_uid)):
         status_code=200,
     )
 
-@router.get("/goals/{token}")
-async def get_goals(uid = Depends(auth.get_current_uid)):
+@router.get("/goals")
+async def get_goals(uid: str = Depends(auth.current_uid)):
     goals = await Goals.filter(user_id=uid).order_by("id")
 
     return JSONResponse(

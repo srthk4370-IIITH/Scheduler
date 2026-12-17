@@ -36,7 +36,7 @@ class User(Model):
 
 class UserLLM(Model):
     id = fields.IntField(primary_key=True)
-    user = fields.ForeignKeyField(
+    user = fields.OneToOneField(
         "models.User",
         related_name="llm",
         on_delete=fields.CASCADE

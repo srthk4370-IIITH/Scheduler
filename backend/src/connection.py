@@ -23,10 +23,17 @@ app.include_router(task_routes.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+import logging
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request, exc):
+    logging.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 #Some changes to Websocket Protocol ... client will join /ws/{token} auth done once and persisits till the connection persists
 #No two tabs allowed for now for ease of building, we will see later
@@ -81,14 +88,15 @@ class ConnectionManager:
             auth.get_current_uid(token)
             await ws.accept()
         except:
-            await ws.close()
+            await ws.close(code=1008)
+            return -1
         self.active[token] = ws
     
     async def disconnect(self, token: str):
         ws = self.active[token]
         if not ws:
             print("ISSUE")
-        await ws.close()
+        self.active.popitem(token)
     
     async def send(self, token: str, con: dict):
         webs = self.active.get(token)

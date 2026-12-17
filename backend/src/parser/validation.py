@@ -134,6 +134,12 @@ def _check_docx(data: bytes) -> None:
 
             if not required.issubset(names):
                 raise ValueError("Invalid DOCX structure")
+            
+            # Check decompressed size
+            total_size = sum(info.file_size for info in docx.infolist())
+
+            if total_size > limit:
+                raise ValueError("DOCX decompressed size exceeds limit")
 
             # Check archive integrity
             if docx.testzip() is not None:
@@ -145,12 +151,6 @@ def _check_docx(data: bytes) -> None:
                     ET.fromstring(docx.read(filename))
                 except ET.ParseError as e:
                     raise ValueError(f"Invalid DOCX XML: {filename}") from e
-
-            # Check decompressed size
-            total_size = sum(info.file_size for info in docx.infolist())
-
-            if total_size > limit:
-                raise ValueError("DOCX decompressed size exceeds limit")
 
     except zipfile.BadZipFile as e:
         raise ValueError("Invalid DOCX archive") from e

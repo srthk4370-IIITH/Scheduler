@@ -26,8 +26,8 @@ const UNREADABLE =
   "No readable response. The server is not running, or this endpoint crashed with a 500. The uvicorn terminal says which.";
 
 /**
- * The backend takes the Firebase token as a path segment. Write it as `:token`
- * in `path`, so the log never contains the real one.
+ * Sends the Firebase token in the `Authorization: Bearer` header so tokens never
+ * appear in server URL logs.
  */
 export async function rest<T>(
   method: "GET" | "POST" | "PUT" | "DELETE",
@@ -36,6 +36,12 @@ export async function rest<T>(
 ): Promise<T> {
   const token = await getToken();
   const isForm = body instanceof FormData;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+  if (!isForm && body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
   const started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
   const entry = logWire({
@@ -46,10 +52,10 @@ export async function rest<T>(
 
   let response: Response;
   try {
-    response = await fetch(BACKEND_URL + path.replace(":token", encodeURIComponent(token)), {
+    response = await fetch(BACKEND_URL + path, {
       method,
       body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
-      headers: isForm || body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers,
     });
   } catch {
     // FastAPI's own 500 page skips the CORS middleware, so a crash inside an

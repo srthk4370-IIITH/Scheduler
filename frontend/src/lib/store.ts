@@ -54,7 +54,7 @@ export interface State {
   taskCount: number | null;
   instances: Instance[];
   tasks: Task[];
-  /** "server" once GET /tasks/{token} exists. Until then the list lives in this browser. */
+  /** "server" once GET /tasks exists. Until then the list lives in this browser. */
   taskSource: "server" | "browser";
   userTasks: UserTask[];
   goals: Goal[];
@@ -143,17 +143,17 @@ let tasksEndpointMissing = false;
 
 const load: Record<Part, () => Promise<void>> = {
   async profile() {
-    const data = await rest<ProfileResponse>("GET", "/profile/:token");
+    const data = await rest<ProfileResponse>("GET", "/profile");
     set({ profile: data.user, taskCount: data.task_counts.type_1 });
   },
   async schedule() {
-    const data = await rest<{ instances: Instance[] }>("GET", "/schedule/:token");
+    const data = await rest<{ instances: Instance[] }>("GET", "/schedule");
     set({ instances: data.instances });
   },
   async tasks() {
     if (!tasksEndpointMissing) {
       try {
-        const data = await rest<{ tasks: (TaskFields & { id: number })[] }>("GET", "/tasks/:token");
+        const data = await rest<{ tasks: (TaskFields & { id: number })[] }>("GET", "/tasks");
         set({
           taskSource: "server",
           tasks: data.tasks.map((task) => ({ ...task, key: `t${task.id}` })),
@@ -167,11 +167,11 @@ const load: Record<Part, () => Promise<void>> = {
     set({ taskSource: "browser", tasks: readLocalTasks() });
   },
   async recurring() {
-    const data = await rest<{ user_tasks: UserTask[] }>("GET", "/user-tasks/:token");
+    const data = await rest<{ user_tasks: UserTask[] }>("GET", "/user-tasks");
     set({ userTasks: data.user_tasks });
   },
   async goals() {
-    const data = await rest<{ goals: Goal[] }>("GET", "/goals/:token");
+    const data = await rest<{ goals: Goal[] }>("GET", "/goals");
     set({ goals: data.goals });
   },
 };
@@ -222,7 +222,7 @@ export async function boot() {
 
   // The session call creates the user row, so everything else waits for it.
   const session = await runStep("session", async () => {
-    const data = await rest<{ onboarding_done: boolean }>("POST", "/auth/:token");
+    const data = await rest<{ onboarding_done: boolean }>("POST", "/auth");
     onboardingDone = data.onboarding_done;
   });
   if (!session) return;
@@ -307,7 +307,7 @@ export async function signOut() {
 
 export async function deleteAccount() {
   try {
-    const result = await rest<{ success: boolean }>("DELETE", "/auth/:token");
+    const result = await rest<{ success: boolean }>("DELETE", "/auth");
     if (!result.success) throw new Error("The server could not delete the account.");
     localStorage.removeItem(localKey());
     await signOut();
@@ -439,7 +439,7 @@ export async function attachFiles(taskId: number, files: File[]) {
   const form = new FormData();
   files.forEach((file) => form.append("files", file));
   try {
-    await rest("POST", `/tasks/:token/${taskId}/attachments`, form);
+    await rest("POST", `/tasks/${taskId}/attachments`, form);
     notify("ok", `The server read ${files.length === 1 ? files[0].name : `${files.length} files`}.`);
   } catch (error) {
     notify("error", messageOf(error));
@@ -580,7 +580,7 @@ export type ProfilePatch = Partial<Omit<Profile, "email" | "username" | "key_las
 
 export async function saveProfile(data: ProfilePatch) {
   try {
-    await rest("PUT", "/profile/:token", data);
+    await rest("PUT", "/profile", data);
     await refresh(["profile"]);
     notify("ok", "Saved.");
     return true;
@@ -593,7 +593,7 @@ export async function saveProfile(data: ProfilePatch) {
 /** The key is sent once and never kept in the page. */
 export async function saveLlmKey(key: string) {
   try {
-    await rest("PUT", "/user/llm-key/:token", { key });
+    await rest("PUT", "/user/llm-key", { key });
     await refresh(["profile"]);
     const stored = state.profile?.key_last4 === key.slice(-4);
     if (stored) notify("ok", "Key stored.");

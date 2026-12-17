@@ -1,3 +1,4 @@
+from fastapi import HTTPException, status
 from models import (
     Goals,
     Scheduled_instances,
@@ -11,6 +12,7 @@ from models import (
 )
 from tortoise.transactions import in_transaction
 from src.dependencies import auth
+import asyncio
 
 
 async def delete_user_data(uid: str) -> bool:
@@ -39,8 +41,9 @@ async def delete_user_data(uid: str) -> bool:
             await UserLLM.filter(user_id=uid).using_db(connection).delete()
             await calender.filter(user_id=uid).using_db(connection).delete()
             await User.filter(firebase_uid=uid).using_db(connection).delete()
-
-        auth.delete_user(uid)
+            result = await asyncio.to_thread(auth.delete_user, uid)
+            if not result:
+                raise RuntimeError("Could't detail")
         return True
     except Exception as e:
         return False

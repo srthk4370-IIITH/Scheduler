@@ -1,3 +1,4 @@
+from fastapi.openapi.utils import status_code_ranges
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Body
 from fastapi.responses import JSONResponse
@@ -17,8 +18,8 @@ from src.dependencies.delete import delete_user_data
 
 router = APIRouter()
 
-@router.get("/profile/{token}")
-async def get_user_profile(uid: str = Depends(auth.get_current_uid)):
+@router.get("/profile")
+async def get_user_profile(uid: str = Depends(auth.current_uid)):
 
     user = await User.get_or_none(firebase_uid=uid)
     if user is None:
@@ -54,6 +55,7 @@ async def get_user_profile(uid: str = Depends(auth.get_current_uid)):
                 "llm_model": user.llm_model,
                 "key_last4": user_llm.key_last4 if user_llm else None,
                 "min_fragment_minutes": user.min_fragment_minutes,
+                "onboarding_completed" : user.onboarding_completed
             },
             "goals": [
                 {
@@ -86,21 +88,34 @@ async def get_user_profile(uid: str = Depends(auth.get_current_uid)):
                 "completed": sum(instance.status == "completed" for instance in scheduled_instances),
                 "missed": sum(instance.status == "missed" for instance in scheduled_instances),
                 "archived": sum(instance.status == "archived" for instance in scheduled_instances),
+                "notscheduled": sum(instance.status == "notscheduled" for instance in scheduled_instances),
             },
         },
         status_code=200,
     )
 
-@router.put("/profile/{token}")
+_PROFILE_FIELDS = {
+    "current_mode", "sleep_window", "preferences", "llm_provider",
+    "llm_model", "min_fragment_minutes", "onboarding_completed",
+}
+
+@router.put("/profile")
 async def update_user_profile(
     data: dict[str, Any] = Body(...),
-    uid: str = Depends(auth.get_current_uid),
+    uid: str = Depends(auth.current_uid),
 ):
+    if not data.keys() <= _PROFILE_FIELDS:
+        return JSONResponse(content={"message": "Wrong key"}, status_code=403)
     await User.filter(firebase_uid = uid).update(**data)
 
     return JSONResponse(content={"message": "updated"}, status_code=200)
 
-@router.put("/user/llm-key/{token}")
-async def update_llm(data: dict[str, Any] = Body(...), uid: str = Depends(auth.get_current_uid)):
-    key = crypto.encrypt_api_key(data.key)
-    await UserLLM.filter(user_id = uid).update(encrypted_key = key, key_last4 = data.key[-4:])
+@router.put("/user/llm-key")
+async def update_llm(data: dict[str, Any] = Body(...), uid: str = Depends(auth.current_uid)):
+    #key = crypto.encrypt_api_key(data.key)
+    key = (data.get("key") or "").strip()
+    if len(key) < 8:
+        raise HTTPException(status_code=422, detail="Not an API Key")
+    encry_key = crypto.encrypt_api_key(key)
+    await UserLLM.update_or_create(user_id = uid, defaults={"encrypted_key" : encry_key, "key_last4" : data.key[-4:]},)
+    return JSONResponse(content={"message": "updated", "key_last4": key[-4:]})

@@ -120,7 +120,7 @@ async def correlatetask(token: str, id1: int, id2: int, corr: str, add_or_remove
 
 
 async def uncorrelatetask(token: str, id: int) -> bool:
-    auth.get_current_uid(token)
+    uid = auth.get_current_uid(token)
     count = await TaskCorrelation.filter(id=id).delete()
     return count > 0
 

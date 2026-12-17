@@ -1,5 +1,6 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials
 from src.dependencies import auth
 from models import User
 from util import cached_user
@@ -7,9 +8,9 @@ from src.dependencies.delete import delete_user_data
 
 router = APIRouter()
 
-@router.post("/auth/{token}")
-async def verify_session(token: str):
-    uid = auth.verify(token)
+@router.post("/auth")
+async def verify_session(cred: HTTPAuthorizationCredentials = Depends(auth.bearer)):
+    uid = auth.verify(cred.credentials)
 
     if uid == {}:
         raise HTTPException(status_code=401, detail="Invalid token")
@@ -27,19 +28,14 @@ async def verify_session(token: str):
     return JSONResponse(content={"message": "auth", "user": {"email": user.email, "username": user.username}, "onboarding_done": user.onboarding_completed}, status_code=200)
 
 
-@router.delete("/auth/{token}")
-async def delete_user(token: str):
-    uid = cached_user.get_uid(token)
-    if uid is None:
-        uid = auth.verify(token)
-        if uid == {}:
-            raise HTTPException(status_code=401, detail="Invalid token")
-        uid = uid["uid"]
-        cached_user.set_uid(token, uid)
-
+@router.delete("/auth")
+async def delete_user(
+    uid: str = Depends(auth.current_uid),
+    cred: HTTPAuthorizationCredentials = Depends(auth.bearer),
+):
     success = await delete_user_data(uid)
     if success:
-        cached_user.remove_uid(token)
+        cached_user.remove_uid(cred.credentials)
 
     return JSONResponse(content={"message": "delete", "success": success}, status_code=200 if success else 500)
 

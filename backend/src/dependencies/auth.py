@@ -1,10 +1,12 @@
 import firebase_admin
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from firebase_admin import auth, credentials
 from util import cached_user
 
 cred = credentials.Certificate("path/serviceAccountKey.json")
 firebase_admin.initialize_app(cred)
+bearer = HTTPBearer()
 def verify(token: str):
     try:
         decoded_token = auth.verify_id_token(token)
@@ -41,3 +43,7 @@ def get_current_uid(token: str) -> str:
         uid = data["uid"]
         cached_user.set_uid(token, uid)
     return uid
+
+
+def current_uid(cred: HTTPAuthorizationCredentials = Depends(bearer)) -> str:
+    return get_current_uid(cred.credentials)
