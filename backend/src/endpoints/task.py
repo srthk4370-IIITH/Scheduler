@@ -15,6 +15,14 @@ from src.parser import validation
 
 router = APIRouter()
 
+
+def _enum_value(value):
+    return value.value if hasattr(value, "value") else value
+
+
+def _datetime_value(value):
+    return value.isoformat() if value is not None else None
+
 #First we will register the task then only upload the attachment... else show error
 @router.post("/tasks/{id}/attachments")
 async def upload(id: int, files: List[UploadFile] = File(...), uid: str = Depends(auth.current_uid)):
@@ -41,11 +49,6 @@ async def upload(id: int, files: List[UploadFile] = File(...), uid: str = Depend
 @router.get("/schedule")
 async def get_schedule(uid: str = Depends(auth.current_uid)):
     instances = await Scheduled_instances.filter(user_id = uid).order_by("planned_start")
-    def enum_value(value):
-        return value.value if hasattr(value, "value") else value
-
-    def datetime_value(value):
-        return value.isoformat() if value is not None else None
 
     return JSONResponse(
         content={
@@ -55,16 +58,43 @@ async def get_schedule(uid: str = Depends(auth.current_uid)):
                     "id": instance.id,
                     "task_id_1": instance.task_1_id,
                     "task_id_2": instance.task_2_id,
-                    "planned_start": datetime_value(instance.planned_start),
-                    "planned_end": datetime_value(instance.planned_end),
-                    "actual_start": datetime_value(instance.actual_start),
-                    "actual_end": datetime_value(instance.actual_end),
+                    "planned_start": _datetime_value(instance.planned_start),
+                    "planned_end": _datetime_value(instance.planned_end),
+                    "actual_start": _datetime_value(instance.actual_start),
+                    "actual_end": _datetime_value(instance.actual_end),
                     "part_description": instance.part_description,
                     "fragment_index": instance.fragment_index,
-                    "status": enum_value(instance.status),
+                    "status": _enum_value(instance.status),
                     "locked": instance.locked,
                 }
                 for instance in instances
+            ],
+        },
+        status_code=200,
+    )
+
+@router.get("/tasks")
+async def get_tasks(uid: str = Depends(auth.current_uid)):
+    tasks = await Tasks_type_1.filter(user_id=uid).order_by("id")
+
+    return JSONResponse(
+        content={
+            "message": "tasks",
+            "tasks": [
+                {
+                    "id": task.id,
+                    "name": task.name,
+                    "category": task.category,
+                    "subtype": _enum_value(task.subtype),
+                    "deadline": _datetime_value(task.deadline),
+                    "start": _datetime_value(task.start),
+                    "end": _datetime_value(task.end),
+                    "estimated_duration": task.estimated_duration,
+                    "notes": task.notes,
+                    "status": _enum_value(task.status),
+                    "attachment_status": _enum_value(task.attachment_status),
+                }
+                for task in tasks
             ],
         },
         status_code=200,

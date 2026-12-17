@@ -82,6 +82,7 @@ class User_tasks(Model):
         related_name="user_tasks",
         on_delete=fields.CASCADE
     )
+    name = fields.CharField(default = "Untitled Task", null=False, max_length=25)
     mandatory = fields.BooleanField(default=False, null=True)
     type = fields.IntField()
     anchor_time = fields.DatetimeField(null=True)

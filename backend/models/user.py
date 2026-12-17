@@ -27,7 +27,7 @@ class User(Model):
     llm_model = fields.TextField(null=True)
     min_fragment_minutes = fields.IntField(default=15)
     onboarding_completed = fields.BooleanField(default=False)
-
+    timezone = fields.CharField(null = True)
     llm: fields.ReverseRelation["UserLLM"]
 
     class Meta:
