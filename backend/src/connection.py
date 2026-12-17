@@ -90,7 +90,7 @@ class ConnectionManager:
             print("ISSUE")
         await ws.close()
     
-    async def send(self, token: str, con: dict[str, str]):
+    async def send(self, token: str, con: dict):
         webs = self.active.get(token)
         if webs:
             return await webs.send_json(con) 
@@ -104,41 +104,56 @@ async def _handle_ws_action(token: str, data: dict):
     payload = data.get("payload") or {}
 
     if action == "task.create":
-        await tasks.createTask(token, payload)
+        result = await tasks.createTask(token, payload)
+        msg = "Task created"
     elif action == "task.update":
-        await tasks.updateTask(token, payload["id"], payload)
+        result = await tasks.updateTask(token, payload["id"], payload)
+        msg = "Task updated"
     elif action == "task.delete":
-        await tasks.deleteTask(token, payload["id"])
+        result = await tasks.deleteTask(token, payload["id"])
+        msg = "Task deleted"
     elif action == "task.correlate":
-        await tasks.correlatetask(
+        result = await tasks.correlatetask(
             token,
             payload["id1"],
             payload["id2"],
             payload["corr"],
             payload.get("add_or_remove", True),
         )
+        msg = "Tasks correlated"
     elif action == "task.uncorrelate":
-        await tasks.uncorrelatetask(token, payload["id"])
+        result = await tasks.uncorrelatetask(token, payload["id"])
+        msg = "Correlation removed"
     elif action == "schedule.move":
-        await schedule.move(token, payload["id"], payload["new_time"])
+        result = await schedule.move(token, payload["id"], payload["new_time"])
+        msg = "Schedule item moved"
     elif action == "schedule.lock":
-        await schedule.lock(token, payload["id"], payload["lock"])
+        result = await schedule.lock(token, payload["id"], payload["lock"])
+        msg = "Schedule item locked" if payload["lock"] else "Schedule item unlocked"
     elif action == "block.create":
-        await schedule.manualBlockCreate(token, payload["start_time"], payload["end_time"])
+        result = await schedule.manualBlockCreate(token, payload["start_time"], payload["end_time"])
+        msg = "Block created"
     elif action == "block.delete":
-        await schedule.deleteBlock(token, payload["id"])
+        result = await schedule.deleteBlock(token, payload["id"])
+        msg = "Block deleted"
     elif action == "block.update":
-        await schedule.updateBlock(token, payload["id"], payload["data"])
+        result = await schedule.updateBlock(token, payload["id"], payload["data"])
+        msg = "Block updated"
     elif action == "goal.create":
-        await user.createGoals(token, payload)
+        result = await user.createGoals(token, payload)
+        msg = "Goal created"
     elif action == "goal.delete":
-        await user.deleteGoals(token, payload["id"])
+        result = await user.deleteGoals(token, payload["id"])
+        msg = "Goal deleted"
     elif action == "goal.update":
-        await user.updateGoals(token, payload["id"], payload["field"], payload["updated"])
+        result = await user.updateGoals(token, payload["id"], payload["field"], payload["updated"])
+        msg = "Goal updated"
     else:
         return {"error": f"Unknown action: {action}"}
 
-    return {"message": "done"}
+    if result is None or result is False:
+        return {"error": f"Failed to {action}: the id does not exist or is not yours."}
+    return {"message": msg, "data": result}
 
 
 @app.websocket("/ws/{token}")
@@ -149,8 +164,12 @@ async def websocket_endpoint(ws:WebSocket, token: str):
             data = await ws.receive_json()
             try:
                 res = await _handle_ws_action(token, data)
+            except KeyError as e:
+                res = {"error": f"Missing field: {e.args[0]}"}
             except Exception as e:
                 res = {"error": str(e)}
+            if isinstance(data, dict) and "id" in data:
+                res["id"] = data["id"]
             await manager.send(token, res)
 
     except WebSocketDisconnect:

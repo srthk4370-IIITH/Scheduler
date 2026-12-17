@@ -20,7 +20,7 @@ async def verify_session(token: str):
         user = await User.create(
             firebase_uid=uid["uid"],
             email = uid.get("email"),
-            username = uid.get("username"),
+            username = uid.get("username") or (uid.get("email") or "user").split("@")[0],
         )
         return JSONResponse(content={"message": "auth", "user": {"email": user.email, "username": user.username}, "onboarding_done": False}, status_code=201)
     

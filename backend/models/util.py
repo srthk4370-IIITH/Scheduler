@@ -12,7 +12,7 @@ class Provider(str, Enum):
 
 class calender(Model):
     id = fields.IntField(primary_key=True)
-    user_id = fields.ForeignKeyField(
+    user = fields.ForeignKeyField(
         "models.User",
         related_name="calender",
         on_delete=fields.CASCADE
@@ -29,12 +29,12 @@ class calender(Model):
 
 class task_time(Model):
     id = fields.IntField(primary_key=True)
-    user_id = fields.ForeignKeyField(
+    user = fields.ForeignKeyField(
         "models.User",
         related_name="task_time",
         on_delete=fields.CASCADE
     )
-    scheduled_instance_id = fields.ForeignKeyField(
+    scheduled_instance = fields.ForeignKeyField(
         "models.Scheduled_instances",
         related_name="task_time",
         on_delete=fields.CASCADE

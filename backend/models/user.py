@@ -36,7 +36,7 @@ class User(Model):
 
 class UserLLM(Model):
     id = fields.IntField(primary_key=True)
-    user_id = fields.ForeignKeyField(
+    user = fields.ForeignKeyField(
         "models.User",
         related_name="llm",
         on_delete=fields.CASCADE
@@ -50,7 +50,7 @@ class UserLLM(Model):
 
 class Goals(Model):
     id = fields.IntField(primary_key=True)
-    user_id = fields.ForeignKeyField(
+    user = fields.ForeignKeyField(
         "models.User",
         related_name="goals",
         on_delete=fields.CASCADE

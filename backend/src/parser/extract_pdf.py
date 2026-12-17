@@ -62,7 +62,7 @@ def _needs_ocr(text: str) -> bool:
 def _extract_images(page: pdfium.PdfPage):
     l = []
     for x in page.get_objects():
-        if x.type == pdfium.PdfObjectType.IMAGE:
+        if x.type == pdfium.raw.FPDF_PAGEOBJ_IMAGE:
             l.append(x)
     return l
 

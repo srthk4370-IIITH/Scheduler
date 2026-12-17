@@ -25,15 +25,15 @@ async def get_user_profile(uid: str = Depends(auth.get_current_uid)):
         raise HTTPException(status_code=404, detail="User not found")
 
     recurring_tasks = await User_tasks.filter(
-        user_id_id=uid,
+        user_id=uid,
         type__in=[2, 3],
     ).all()
 
-    goals = await Goals.filter(user_id_id=uid).all()
+    goals = await Goals.filter(user_id=uid).all()
 
-    scheduled_instances = await Scheduled_instances.filter(user_id_id=uid).all()
-    type_1_task_count = await Tasks_type_1.filter(user_id_id=uid).count()
-    user_llm = await UserLLM.get_or_none(user_id_id=uid)
+    scheduled_instances = await Scheduled_instances.filter(user_id=uid).all()
+    type_1_task_count = await Tasks_type_1.filter(user_id=uid).count()
+    user_llm = await UserLLM.get_or_none(user_id=uid)
 
     def enum_value(value):
         return value.value if hasattr(value, "value") else value

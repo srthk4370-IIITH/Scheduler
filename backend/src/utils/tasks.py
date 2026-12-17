@@ -26,17 +26,40 @@ def _parse_dt(value: datetime | str) -> datetime:
     return dt
 
 
+def _validate_times(fields: dict[str, Any], now: datetime) -> None:
+    """Parse task datetime fields and ensure none are in the past and end > start."""
+    for field in ("deadline", "start", "end"):
+        if field in fields and fields[field] is not None:
+            dt = _parse_dt(fields[field])
+            if dt < now:
+                raise ValueError(f"{field} cannot be before now")
+            fields[field] = dt
+
+    start = fields.get("start")
+    end = fields.get("end")
+    if start is not None and end is not None and end <= start:
+        raise ValueError("end must be after start")
+
+
 async def createTask(token: str, data: dict[str, Any]) -> int:
     uid = auth.get_current_uid(token)
+    now = datetime.now(timezone.utc)
+
+    times: dict[str, Any] = {
+        "deadline": data.get("deadline"),
+        "start": data.get("start"),
+        "end": data.get("end"),
+    }
+    _validate_times(times, now)
 
     task = await Tasks_type_1.create(
-        user_id_id=uid,
+        user_id=uid,
         name=data["name"],
         category=data["category"],
         subtype=Subtype(data["subtype"]),
-        deadline=data.get("deadline"),
-        start=data.get("start"),
-        end=data.get("end"),
+        deadline=times["deadline"],
+        start=times["start"],
+        end=times["end"],
         estimated_duration=data["estimated_duration"],
         notes=data.get("notes"),
     )
@@ -51,32 +74,24 @@ async def updateTask(token: str, task_id: int, data: dict[str, Any]) -> bool:
         return False
 
     now = datetime.now(timezone.utc)
-    for field in ("start", "end"):
-        if field in updates and updates[field] is not None:
-            dt = _parse_dt(updates[field])
-            if dt < now:
-                raise ValueError(f"{field} cannot be before now")
-            updates[field] = dt
-
-    if "start" in updates and "end" in updates:
-        if updates["start"] is not None and updates["end"] is not None:
-            if updates["end"] <= updates["start"]:
-                raise ValueError("end must be after start")
+    _validate_times(updates, now)
 
     if "subtype" in updates and updates["subtype"] is not None:
         updates["subtype"] = Subtype(updates["subtype"])
     if "status" in updates and updates["status"] is not None:
-        updates["status"] = Status(updates["status"])
+        status = Status(updates["status"])
+        updates["status"] = status
+        updates["completed_at"] = now if status == Status.COMPLETED else None
 
     updated_count = await Tasks_type_1.filter(
         id=task_id,
-        user_id_id=uid,
+        user_id=uid,
     ).update(**updates)
 
     if updated_count > 0 and any(f in updates for f in _RESCHEDULE_TRIGGER_FIELDS):
         fragments = await Scheduled_instances.filter(
-            task_id_1_id=task_id,
-            user_id_id=uid,
+            task_1_id=task_id,
+            user_id=uid,
         ).all()
         # TODO: Reschedule fetched fragments via LLM layer when timing/duration changes.
         _ = fragments
@@ -89,28 +104,23 @@ async def deleteTask(token: str, task_id: int) -> bool:
 
     deleted_count = await Tasks_type_1.filter(
         id=task_id,
-        user_id_id=uid,
+        user_id=uid,
     ).delete()
     return deleted_count > 0
 
 #Haven't added min max minutes yet
-async def correlatetask(token: str, id1: int, id2: int, corr: str, add_or_remove: bool):
-    try:
-        auth.get_current_uid(token)
-        c = await TaskCorrelation.create(
-            task_id_1 = id1,
-            task_id_2 = id2,
-            correlation_type = corr,
-        )
-        return c.id
-    except:
-        return -1
+async def correlatetask(token: str, id1: int, id2: int, corr: str, add_or_remove: bool) -> int:
+    auth.get_current_uid(token)
+    c = await TaskCorrelation.create(
+        task_1_id=id1,
+        task_2_id=id2,
+        correlation_type=corr,
+    )
+    return c.id
 
-async def uncorrelatetask(token: str, id: int):
-    try:
-        auth.get_current_uid(token)
-        count = await TaskCorrelation.filter(id=id).delete()
-        return count
-    except:
-        return -1
+
+async def uncorrelatetask(token: str, id: int) -> bool:
+    auth.get_current_uid(token)
+    count = await TaskCorrelation.filter(id=id).delete()
+    return count > 0
 

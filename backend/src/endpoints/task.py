@@ -9,6 +9,7 @@ from models import (
     Tasks_type_1,
     User_tasks,
 )
+import asyncio
 
 
 router = APIRouter()
@@ -19,7 +20,8 @@ async def upload(id: int, files: List[UploadFile] = File(...), uid = Depends(aut
     content = ""
     for file in files: 
         con = await file.read()
-        content += service.parse_document(con).content + "\n\n\n" #Can we await this?
+        content_ans = await asyncio.to_thread(service.parse_document, con)
+        content += content_ans.content + "\n\n\n" #Can we await this?
         #TODO: Send this to the LLM layer with filenames and everything
     await Tasks_type_1.filter(id=id).update(ai_context = content)
 
@@ -40,8 +42,8 @@ async def get_schedule(uid = Depends(auth.get_current_uid)):
             "instances": [
                 {
                     "id": instance.id,
-                    "task_id_1": instance.task_id_1_id,
-                    "task_id_2": instance.task_id_2_id,
+                    "task_id_1": instance.task_1_id,
+                    "task_id_2": instance.task_2_id,
                     "planned_start": datetime_value(instance.planned_start),
                     "planned_end": datetime_value(instance.planned_end),
                     "actual_start": datetime_value(instance.actual_start),

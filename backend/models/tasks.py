@@ -28,7 +28,7 @@ class Status(str, Enum):
 
 class Tasks_type_1(Model):
     id = fields.IntField(pk=True)
-    user_id = fields.ForeignKeyField(
+    user = fields.ForeignKeyField(
         "models.User",
         related_name="tasks",
         on_delete=fields.CASCADE
@@ -77,7 +77,7 @@ class Tasks_type_1(Model):
 
 class User_tasks(Model):
     id = fields.IntField(primary_key=True)
-    user_id = fields.ForeignKeyField(
+    user = fields.ForeignKeyField(
         "models.User",
         related_name="user_tasks",
         on_delete=fields.CASCADE
@@ -101,18 +101,18 @@ class User_tasks(Model):
 
 class Scheduled_instances(Model):
     id = fields.IntField(primary_key=True)
-    user_id = fields.ForeignKeyField(
+    user = fields.ForeignKeyField(
         "models.User",
         related_name="scheduled_instances",
         on_delete=fields.CASCADE
     )
-    task_id_1 = fields.ForeignKeyField(
+    task_1 = fields.ForeignKeyField(
         "models.Tasks_type_1",
         related_name="scheduled_instances",
         on_delete=fields.CASCADE,
         null=True
     )
-    task_id_2 = fields.ForeignKeyField(
+    task_2 = fields.ForeignKeyField(
         "models.User_tasks",
         related_name="scheduled_instances",
         on_delete=fields.CASCADE,
@@ -131,11 +131,8 @@ class Scheduled_instances(Model):
         table = "scheduled_instances"
         constraints = [
             CheckConstraint(
-                check=(
-                    '("task_id_1_id" IS NULL AND "task_id_2_id" IS NOT NULL) '
-                    'OR ("task_id_1_id" IS NOT NULL AND "task_id_2_id" IS NULL)'
-                ),
-                name="chk_scheduled_instances_one_task"
+                check='"task_1_id" IS NULL OR "task_2_id" IS NULL',
+                name="chk_scheduled_instances_one_task",
             ),
             CheckConstraint(
                 check='"planned_end" > "planned_start"',
@@ -156,12 +153,12 @@ class Correlation(str, Enum):
 
 class TaskCorrelation(Model):
     id = fields.IntField(primary_key=True)
-    task_id_1 = fields.ForeignKeyField(
+    task_1 = fields.ForeignKeyField(
         "models.Tasks_type_1",
         related_name="correlations",
         on_delete=fields.CASCADE
     )
-    task_id_2 = fields.ForeignKeyField(
+    task_2 = fields.ForeignKeyField(
         "models.Tasks_type_1",
         related_name="correlated_with",
         on_delete=fields.CASCADE
@@ -174,7 +171,7 @@ class TaskCorrelation(Model):
         table = "task_correlations"
         constraints = [
             CheckConstraint(
-                check='"task_id_1_id" <> "task_id_2_id"',
+                check='"task_1_id" <> "task_2_id"',
                 name="chk_task_correlations_different_tasks"
             ),
             CheckConstraint(
